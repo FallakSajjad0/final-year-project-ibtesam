@@ -1,0 +1,147 @@
+{% extends "admin/base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <div>
+    <h3 class="fw-bold mb-1">Store Overview</h3>
+    <p class="text-muted small mb-0">Real-time inventory, orders, and revenue from your database</p>
+  </div>
+  <span class="badge rounded-pill px-3 py-2" style="background:var(--sg-sky-soft);color:var(--sg-sky-deep);">
+    <i class="bi bi-broadcast me-1"></i>Live Database
+  </span>
+</div>
+
+<div class="row g-3 mb-4 sg-stagger">
+  <div class="col-md-3">
+    <div class="card p-3">
+      <div class="d-flex justify-content-between align-items-start">
+        <div>
+          <div class="text-muted small mb-1">Total Revenue</div>
+          <div class="fs-4 fw-bold" style="color:var(--sg-orange-deep);">Rs. {{ "{:,.0f}".format(total_revenue) }}</div>
+        </div>
+        <span class="kpi-icon text-white" style="background:var(--sg-gradient);"><i class="bi bi-currency-exchange"></i></span>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card p-3">
+      <div class="d-flex justify-content-between align-items-start">
+        <div>
+          <div class="text-muted small mb-1">Total Orders</div>
+          <div class="fs-4 fw-bold">{{ total_orders }}</div>
+        </div>
+        <span class="kpi-icon" style="background:var(--sg-sky-soft);color:var(--sg-sky-deep);"><i class="bi bi-bag-check-fill"></i></span>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card p-3">
+      <div class="d-flex justify-content-between align-items-start">
+        <div>
+          <div class="text-muted small mb-1">Active Products</div>
+          <div class="fs-4 fw-bold">{{ total_products }}</div>
+        </div>
+        <span class="kpi-icon" style="background:var(--sg-orange-soft);color:var(--sg-orange-deep);"><i class="bi bi-tags-fill"></i></span>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card p-3">
+      <div class="d-flex justify-content-between align-items-start">
+        <div>
+          <div class="text-muted small mb-1">Customers</div>
+          <div class="fs-4 fw-bold">{{ total_customers }}</div>
+        </div>
+        <span class="kpi-icon" style="background:#fff2e8;color:#ea580c;"><i class="bi bi-people-fill"></i></span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-md-7">
+    <div class="card p-4 h-100">
+      <h6 class="fw-bold mb-3"><i class="bi bi-bar-chart-fill me-2" style="color:var(--sg-orange-deep);"></i>Sales by Category (Rs.)</h6>
+      {% if sales_labels %}
+        <canvas id="salesChart" height="140"></canvas>
+      {% else %}
+        <p class="text-muted my-4 mb-0">No orders yet. Sales data will appear here once customers place orders.</p>
+      {% endif %}
+    </div>
+  </div>
+  <div class="col-md-5">
+    <div class="card p-4 h-100">
+      <h6 class="fw-bold mb-3"><i class="bi bi-exclamation-triangle-fill me-2 text-warning"></i>Low Stock Alerts (&le; 5 units)</h6>
+      {% if low_stock_products %}
+        <ul class="list-group list-group-flush">
+          {% for p in low_stock_products %}
+          <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+            <span class="fw-medium">{{ p.name }}</span>
+            <span class="badge rounded-pill" style="{% if p.stock == 0 %}background:var(--sg-orange-deep);color:#fff;{% else %}background:var(--sg-orange-soft);color:var(--sg-orange-deep);{% endif %}">{{ p.stock }} left</span>
+          </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="text-muted mb-0">All products have healthy stock levels.</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="card p-4 mt-4">
+  <h6 class="fw-bold mb-3"><i class="bi bi-clock-history me-2" style="color:var(--sg-sky-deep);"></i>Recent Orders</h6>
+  {% if recent_orders %}
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead>
+        <tr>
+          <th>Order #</th>
+          <th>Customer</th>
+          <th>Amount</th>
+          <th>Status</th>
+          <th>Date</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for o in recent_orders %}
+        <tr>
+          <td class="fw-semibold">#{{ o.id }}</td>
+          <td>{{ o.user.name if o.user else 'Customer' }}</td>
+          <td class="fw-semibold">Rs. {{ "{:,.2f}".format(o.total_amount) }}</td>
+          <td><span class="badge rounded-pill" style="background:var(--sg-sky-soft);color:var(--sg-sky-deep);">{{ o.status }}</span></td>
+          <td class="text-muted small">{{ o.created_at.strftime('%Y-%m-%d %H:%M') if o.created_at else '' }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    <p class="text-muted mb-0">No orders placed yet.</p>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% if sales_labels %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script>
+  const ctx = document.getElementById('salesChart').getContext('2d');
+  const grad = ctx.createLinearGradient(0, 0, 0, 260);
+  grad.addColorStop(0, '#f97316');
+  grad.addColorStop(1, '#ea580c');
+  new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: {{ sales_labels | tojson }},
+      datasets: [{
+        label: 'Revenue (Rs.)',
+        data: {{ sales_values | tojson }},
+        backgroundColor: grad,
+        borderRadius: 8
+      }]
+    },
+    options: { responsive: true, plugins: { legend: { display: false } } }
+  });
+</script>
+{% endif %}
+{% endblock %}
