@@ -170,7 +170,7 @@ def _resolve_web_callback_url(web_origin: str) -> str:
 
     allowed_origins = current_app.config.get("ALLOWED_WEB_CALLBACK_ORIGINS") or []
     is_local_dev = parsed.hostname in ("localhost", "127.0.0.1")
-    if web_origin in allowed_origins or is_local_dev:
+    if "*" in allowed_origins or web_origin in allowed_origins or is_local_dev:
         configured_path = urllib.parse.urlparse(configured).path or "/auth/callback"
         return f"{parsed.scheme}://{parsed.netloc}{configured_path}"
     return configured
@@ -205,7 +205,10 @@ def oauth_login(provider: str):
         return jsonify({"error": msg}), 503
 
     state = _make_oauth_state(next_target, web_origin)
-    redirect_uri = f"{current_app.config['OAUTH_REDIRECT_BASE_URL']}/api/auth/oauth/{provider}/callback"
+    configured_base = current_app.config.get("OAUTH_REDIRECT_BASE_URL", "").rstrip("/")
+    if not configured_base or "127.0.0.1" in configured_base or "localhost" in configured_base:
+        configured_base = request.host_url.rstrip("/")
+    redirect_uri = f"{configured_base}/api/auth/oauth/{provider}/callback"
     return redirect(build_authorization_url(provider, state, redirect_uri))
 
 

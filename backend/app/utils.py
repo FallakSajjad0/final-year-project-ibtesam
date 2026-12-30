@@ -1,6 +1,9 @@
+import mimetypes
 import os
+import urllib.request
 import uuid
 from functools import wraps
+from pathlib import Path
 from flask import current_app, jsonify
 from flask_jwt_extended import get_jwt_identity, verify_jwt_in_request
 from werkzeug.utils import secure_filename
@@ -21,10 +24,38 @@ def allowed_file(filename: str) -> bool:
     return ext in current_app.config["ALLOWED_EXTENSIONS"]
 
 
-def save_uploaded_image(file_storage) -> tuple[str, str] | tuple[None, None]:
-    """Save an uploaded image and generate an optimized thumbnail for fast catalog sync.
+def _upload_to_supabase_storage(filename: str, data: bytes, mime: str) -> str | None:
+    """Upload to the free Supabase Storage bucket so images survive cloud restarts."""
+    base = os.environ.get("SUPABASE_URL", "").rstrip("/")
+    key = os.environ.get("SUPABASE_ANON_KEY") or os.environ.get("SUPABASE_PUBLISHABLE_KEY", "")
+    bucket = os.environ.get("SUPABASE_STORAGE_BUCKET", "product-images")
+    if not (base and key and bucket):
+        return None
+    try:
+        req = urllib.request.Request(
+            f"{base}/storage/v1/object/{bucket}/{filename}",
+            data=data,
+            headers={
+                "apikey": key,
+                "Authorization": f"Bearer {key}",
+                "Content-Type": mime,
+                "x-upsert": "true",
+            },
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            if resp.status in (200, 201):
+                return f"{base}/storage/v1/object/public/{bucket}/{filename}"
+    except Exception as exc:
+        current_app.logger.warning("Supabase Storage upload failed: %s", exc)
+    return None
 
-    Returns (image_url, thumbnail_url).
+
+def save_uploaded_image(file_storage) -> tuple[str, str] | tuple[None, None]:
+    """Save an uploaded image (and optional thumbnail), returning (image_url, thumbnail_url).
+
+    When Supabase credentials are configured, images are stored in Supabase Storage so
+    they persist across ephemeral cloud deployments; local disk is used as fallback.
     """
     if not file_storage or not file_storage.filename:
         return None, None
@@ -38,7 +69,9 @@ def save_uploaded_image(file_storage) -> tuple[str, str] | tuple[None, None]:
     dest_path = os.path.join(current_app.config["UPLOAD_FOLDER"], dest_name)
     file_storage.save(dest_path)
 
-    image_url = f"/static/uploads/{dest_name}"
+    mime = mimetypes.guess_type(dest_name)[0] or "application/octet-stream"
+    remote_image = _upload_to_supabase_storage(dest_name, Path(dest_path).read_bytes(), mime)
+    image_url = remote_image or f"/static/uploads/{dest_name}"
     thumb_url = image_url
 
     if _HAS_PIL:
@@ -49,14 +82,25 @@ def save_uploaded_image(file_storage) -> tuple[str, str] | tuple[None, None]:
                 if max(img.size) > 1400:
                     img.thumbnail((1400, 1400), Image.Resampling.LANCZOS)
                     img.save(dest_path, optimize=True, quality=85)
+                    if remote_image:
+                        remote_image = _upload_to_supabase_storage(
+                            dest_name, Path(dest_path).read_bytes(), mime
+                        )
+                        image_url = remote_image or image_url
+                        thumb_url = image_url
 
-                # Generate lightweight 420px WebP thumbnail for 100-item grid sync
+                # Generate lightweight 420px WebP thumbnail for fast catalog loading
                 thumb = img.copy()
                 thumb.thumbnail((420, 420), Image.Resampling.LANCZOS)
                 thumb_name = f"thumb_{stem}.webp"
                 thumb_path = os.path.join(current_app.config["UPLOAD_FOLDER"], thumb_name)
                 thumb.save(thumb_path, format="WEBP", quality=78, method=4)
-                thumb_url = f"/static/uploads/{thumb_name}"
+                if remote_image:
+                    thumb_url = _upload_to_supabase_storage(
+                        thumb_name, Path(thumb_path).read_bytes(), "image/webp"
+                    ) or remote_image
+                else:
+                    thumb_url = f"/static/uploads/{thumb_name}"
         except Exception:
             thumb_url = image_url
 

@@ -14,9 +14,13 @@ class AppConfig {
       return _configuredBaseUrl;
     }
 
-    // Flutter Web / Admin panel
+    // Flutter Web: local dev talks to port 5000; deployed web uses same origin (HTTPS)
     if (kIsWeb) {
-      return 'http://127.0.0.1:5000';
+      final host = Uri.base.host;
+      if (host == 'localhost' || host == '127.0.0.1') {
+        return 'http://127.0.0.1:5000';
+      }
+      return '';
     }
 
     // Android mobile application

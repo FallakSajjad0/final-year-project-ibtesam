@@ -1,7 +1,7 @@
 import os
 import click
 from dotenv import load_dotenv
-from flask import Flask, jsonify, redirect, url_for
+from flask import Flask, abort, jsonify, redirect, send_from_directory, url_for
 from sqlalchemy import inspect, text
 from .config import Config
 from .extensions import cors, db, jwt
@@ -33,9 +33,22 @@ def create_app(config_class=Config) -> Flask:
     app.register_blueprint(ai_bp)
     app.register_blueprint(admin_bp)
 
+    web_build_dir = os.path.abspath(
+        os.path.join(os.path.dirname(__file__), "..", "..", "mobile_app", "build", "web")
+    )
+    web_index = os.path.join(web_build_dir, "index.html")
+
     @app.get("/")
     def root():
-        return redirect(url_for("admin.dashboard"))
+        if os.environ.get("ROOT_ADMIN", "").lower() == "true" or not os.path.isfile(web_index):
+            return redirect(url_for("admin.dashboard"))
+        return send_from_directory(web_build_dir, "index.html")
+
+    @app.get("/<path:filename>")
+    def web_static(filename: str):
+        if os.path.isfile(os.path.join(web_build_dir, filename)):
+            return send_from_directory(web_build_dir, filename)
+        abort(404)
 
     @app.get("/api/health")
     def health():

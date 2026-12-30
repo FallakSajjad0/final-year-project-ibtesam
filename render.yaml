@@ -1,0 +1,59 @@
+# Free Render Blueprint: one HTTPS URL serves the Flutter customer web app at /
+# and the admin console at /admin, backed by Supabase (free tier) PostgreSQL + Storage.
+services:
+  - type: web
+    name: smart-garments
+    runtime: python
+    rootDir: backend
+    plan: free
+    buildCommand: pip install --upgrade pip && pip install -r requirements.txt
+    startCommand: gunicorn --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 120 wsgi:app
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.7
+      - key: FLASK_APP
+        value: wsgi.py
+      - key: FLASK_ENV
+        value: production
+      - key: SECRET_KEY
+        value: QXfUlHW3mRSWsUkrkORYUCMHWVrHZJZR1IFNDo3nkj-tN6bsNZxz1B4thY5CKI8z
+      - key: JWT_SECRET_KEY
+        value: ZOl8OHAQKRkxwGzmUmFDKU-KjV9vXYBGbxSvpjpjWe1AAs70OboGISPt5qSTsFVH
+      - key: DATABASE_URL
+        value: postgresql://smart_garments.nyefhrsrmwqijcjtnbfm:vg_Uo43bazjBAvTUhmXAvpeYP2J5MRad6k-YX2MH3As@aws-1-ap-southeast-1.pooler.supabase.com:6543/postgres?sslmode=require
+      - key: SUPABASE_URL
+        value: https://nyefhrsrmwqijcjtnbfm.supabase.co
+      - key: SUPABASE_ANON_KEY
+        value: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im55ZWZocnNybXdxaWpjanRuYmZtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzMxMDkwOTYsImV4cCI6MjA4ODY4NTA5Nn0.6MwlJmsfwLWpRBhOLwTBGuA0x9PeVIUaRyQppgL2G8I
+      - key: SUPABASE_PUBLISHABLE_KEY
+        value: sb_publishable_yFmLW6Wuh3bTTqQ8WKMyvg_pmFQx3RS
+      - key: SUPABASE_STORAGE_BUCKET
+        value: product-images
+      - key: ADMIN_NAME
+        value: Store Administrator
+      - key: ADMIN_EMAIL
+        value: admin@smartgarments.com
+      - key: ADMIN_PASSWORD
+        value: ChangeMe123!
+      - key: ADMIN_OAUTH_EMAIL
+        value: chatii475@gmail.com
+      - key: CORS_ORIGINS
+        value: "*"
+      - key: MAX_CONTENT_LENGTH
+        value: "5242880"
+      - key: ROOT_ADMIN
+        value: "false"
+      # Leave empty: the app derives the public HTTPS callback URL from the incoming request host.
+      - key: OAUTH_REDIRECT_BASE_URL
+        value: ""
+      - key: FRONTEND_WEB_CALLBACK_URL
+        value: https://smart-garments.onrender.com/auth/callback
+      - key: ALLOWED_WEB_CALLBACK_ORIGINS
+        value: "*"
+      - key: MOBILE_OAUTH_DEEP_LINK_URL
+        value: smartgarments://auth
+      - key: GOOGLE_CLIENT_ID
+        value: 502651811567-lggcns46sq29v2h860q6b9ic4qe9is0b.apps.googleusercontent.com
+      - key: GOOGLE_CLIENT_SECRET
+        value: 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

@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # AI-Powered RG Garments Shopping Application
 
 A production-ready, database-backed e-commerce & AI garment recommendation platform built with **Python Flask**, **Supabase PostgreSQL (free tier) / SQLAlchemy**, **TF-IDF recommendations**, **Bootstrap 5**, and **Flutter (Android)**.
@@ -66,6 +67,16 @@ cd backend
    Copy `mobile_app\build\app\outputs\flutter-apk\app-release.apk` to your phone, enable **Install unknown apps**, install it, and make sure `python wsgi.py` is running on your PC (bound to `0.0.0.0:5000`) while the phone is on the same Wi-Fi.
    - Android build prerequisites: JDK 17, Android SDK Platform 36 / Build-Tools 35, CMake 3.22.1, and NDK `27.0.12077973` (NDK r27c). `android/local.properties` must point `flutter.sdk` to the **same Flutter SDK** as your `flutter` CLI.
 
+## Free Cloud Deployment (Render + Supabase)
+`render.yaml` is a ready-to-use **Render Blueprint** on the free tier. One service serves:
+- `/` — Flutter customer web app (share this link with clients)
+- `/admin` — admin console
+- `/api/*` — REST API backed by Supabase PostgreSQL, with uploads stored in Supabase Storage (`product-images` public bucket) so images persist across restarts.
+
+Deploy: push to GitHub → open `https://render.com/deploy?repo=https://github.com/FallakSajjad0/final-year-project-ibtesam` → sign in with GitHub → **Apply**. Your app becomes available at `https://smart-garments.onrender.com` (or the name Render assigns). Add that origin's callback `https://<your-app>.onrender.com/api/auth/oauth/google/callback` to Google Cloud Console → Authorized redirect URIs for Google sign-in to work on the deployed URL.
+
+Change `ADMIN_PASSWORD` in Render → Environment after first login.
+
 ## Web Admin vs Mobile Customer App
 - **Web** (`http://<PC-IP>:5000/` or `/admin`): Admin console only.
 - **Android app**: Customer storefront only (browse, cart, checkout, orders, AI stylist).
@@ -76,3 +87,6 @@ cd mobile_app
 flutter build apk --release --dart-define=API_BASE_URL=http://<PC-IP>:5000
 ```
 Then uninstall the old APK on the phone and install the new one from `mobile_app\build\app\outputs\flutter-apk\app-release.apk`.
+=======
+# final-year-project-ibtesam
+>>>>>>> 1b8c391a416718cdbce498089506025ac19b6278
